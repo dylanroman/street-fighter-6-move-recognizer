@@ -50,7 +50,7 @@ def test_augment_keeps_missing_joints_and_shape():
     assert (z == 0).all()
 
 
-def test_raw_sequence_for_the_ablation():
+def test_raw_sequence_without_normalization():
     kp = np.full((3, 2, 17, 3), np.nan, np.float32)
     kp[:, 0, :, :2] = [960, 540]          # P1 at the frame centre
     kp[:, 0, :, 2] = 0.9

@@ -48,3 +48,15 @@ def test_model_configs_resolve():
     gcn = Config.fromfile(resolve_path(cfg["classifier"]["config"]))
     assert gcn.model.backbone.data_bn_type == "none"  # its gradient is wrong on MPS (torch 2.1.2)
     assert gcn.model.backbone.graph_cfg.layout == "coco" and gcn.model.cls_head.in_channels == 256
+
+
+def test_resolve_device():
+    import pytest
+
+    from sf6mr.config import resolve_device
+
+    assert resolve_device("cpu") == "cpu" and resolve_device("CUDA:1") == "cuda:1" and resolve_device("mps") == "mps"
+    assert resolve_device("auto") in ("cuda", "mps", "cpu") and resolve_device(None) in ("cuda", "mps", "cpu")
+    with pytest.raises(ValueError):
+        resolve_device("gpu")
+    assert load_config()["device"] == "auto"

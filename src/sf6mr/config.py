@@ -50,3 +50,25 @@ def resolve_path(p: str | Path) -> Path:
     """Resolve config paths relative to the repo root (absolute paths pass through)."""
     p = Path(p).expanduser()
     return p if p.is_absolute() else REPO_ROOT / p
+
+
+DEVICES = ("auto", "cpu", "mps", "cuda")
+
+
+def resolve_device(name: str = "auto") -> str:
+    """The torch device for the config's ``device``. ``auto`` picks an NVIDIA GPU (CUDA, on
+    Linux or Windows/WSL2) if there is one, else the Apple GPU (MPS), else the CPU.
+    Explicit names (``cpu``, ``mps``, ``cuda``, ``cuda:1``) are returned unchanged."""
+    name = str(name or "auto").strip().lower()
+    if name.split(":")[0] not in DEVICES:
+        raise ValueError(f"device must be one of {DEVICES} (or cuda:N), got {name!r}")
+    if name != "auto":
+        return name
+    import torch  # only needed for auto
+
+    if torch.cuda.is_available():
+        return "cuda"
+    mps = getattr(torch.backends, "mps", None)
+    if mps is not None and mps.is_available():
+        return "mps"
+    return "cpu"

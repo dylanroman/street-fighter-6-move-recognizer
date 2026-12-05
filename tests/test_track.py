@@ -160,9 +160,26 @@ def test_both_lost_are_refound_together_even_with_alike_templates():
     cx = cx_of(f)
     assert np.isnan(cx[40:100]).all()
     assert np.allclose(cx[100:, 0], 1300) and np.allclose(cx[100:, 1], 500)   # crossed, identities kept
-    # Without the pair rule a lone box needs a 0.1 margin it doesn't have: nothing would be re-found.
+    # Even without the pair rule each box is re-found on its own: with templates this alike the
+    # required margin shrinks to how far apart the templates are (not the usual 0.1).
     f2, _ = assign_fighters(frames_of(*per), H, TrackerParams(reliable_similarity=0.5, reacquire_margin=9), features=feats)
-    assert np.isnan(cx_of(f2)[100:]).all()
+    assert np.allclose(cx_of(f2)[101:, 0], 1300)   # (P2 then needs the pair rule, disabled here)
+
+
+def test_lost_fighter_is_refound_by_appearance_right_away():
+    # A jumps 400 px in one frame (a cross-up, a knockdown), outside the position gate.
+    # With clear colours it is picked up again within a frame, not after max_lost frames,
+    # and B never takes A's box.
+    ha, hb = onehot_hist(0), onehot_hist(12)
+    per, feats = [], []
+    for t in range(80):
+        a = 500 if t < 40 else 900
+        per.append([fighter(a), fighter(1300)])
+        feats.append(np.stack([ha, hb]))
+    f, _ = assign_fighters(frames_of(*per), H, features=feats)
+    cx = cx_of(f)
+    assert np.allclose(cx[:40, 0], 500) and np.allclose(cx[42:, 0], 900)
+    assert np.allclose(cx[:, 1], 1300)
 
 
 def test_swap_check_swaps_back_to_last_confirmed_frame():

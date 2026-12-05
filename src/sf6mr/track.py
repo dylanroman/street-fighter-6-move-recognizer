@@ -268,6 +268,7 @@ def assign_fighters(
         boxes = dets[cand, :4]
         hists = np.asarray(features[t], float).reshape(-1, HIST_DIM)[cand] if app else None
         templates = app.templates if app and app.ready else None
+        template_gap = 1.0 - float(similarity(templates[0], templates[1])) if templates is not None else 1.0
         taken: dict[int, int] = {}  # player -> candidate position
 
         # 1) Follow active tracks.
@@ -303,7 +304,10 @@ def assign_fighters(
                     taken[live[r]] = c
 
         # 2) (Re)acquire missing fighters among unused boxes standing on the ground.
-        need = [i for i in range(2) if i not in taken and (not tracks[i].active or tracks[i].lost >= p.max_lost)]
+        # Re-find a lost fighter: by appearance as soon as it's lost (when templates exist and the
+        # evidence is decisive, see below); by position only after max_lost frames.
+        need = [i for i in range(2) if i not in taken and (not tracks[i].active or tracks[i].lost >= p.max_lost
+                                                           or (templates is not None and tracks[i].lost >= 1))]
         if need and len(boxes):
             used = set(taken.values())
             ground = [c for c in np.flatnonzero(_on_ground(boxes, frame_h, p)) if c not in used]
@@ -338,9 +342,12 @@ def assign_fighters(
                             if margin[k] < p.reacquire_margin or own[k] < p.reliable_similarity:
                                 continue
                         else:
-                            # Best appearance match, and it must look more like this fighter than the other.
+                            # Best appearance match, and it must look more like this fighter than the other:
+                            # by identity_margin, or by as much as the two templates differ if they are
+                            # closer than that (Training Mode stage: boxes are mostly wall).
+                            margin = min(p.identity_margin, template_gap)
                             k = int(np.argmax(own - other))
-                            if own[k] < max(other[k] + p.identity_margin, p.reliable_similarity):
+                            if own[k] < max(other[k] + margin, p.reliable_similarity):
                                 continue
                         c = ground[k]
                     elif (1 - i) in taken:

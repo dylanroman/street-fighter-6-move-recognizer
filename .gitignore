@@ -11,6 +11,20 @@ work_dirs/
 *.pth
 *.pt
 *.ckpt
+# ... except the trained move classifier (~6 MB), committed so the repo runs without training:
+# models/stgcn/<character>/latest.txt and that run's best.pth, meta.json, history.csv.
+# Runs named local-* and papermill copies stay local.
+!models/stgcn/
+models/stgcn/*
+!models/stgcn/*/
+models/stgcn/*/*
+!models/stgcn/*/latest.txt
+!models/stgcn/*/*/
+models/stgcn/*/local-*/
+models/stgcn/*/*-smoke/
+!models/stgcn/*/*/best.pth
+!models/stgcn/*/*/meta.json
+!models/stgcn/*/*/history.csv
 
 # Results: metrics CSVs and plot PNGs are committed; videos are not
 results/**/*.mp4

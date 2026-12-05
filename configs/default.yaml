@@ -1,9 +1,11 @@
 # Default pipeline configuration. Override per run in a stage notebook's parameters cell:
-#   cfg = load_config(resolve_path("configs/default.yaml"), ["device=mps"])
+#   cfg = load_config(resolve_path("configs/default.yaml"), ["device=cuda"])
 # Paths are relative to the repo root.
 
-# Inference device for detection/pose/classification: cpu | mps | cuda | cuda:0
-device: cpu
+# Device for detection, pose and the classifier: auto | cpu | mps | cuda | cuda:N.
+# auto = an NVIDIA GPU (CUDA; Linux or Windows via WSL2) if there is one, else the
+# Apple GPU (MPS), else the CPU.
+device: auto
 
 # Every stage writes to <runs_dir>/<video_stem>/ (file list in src/sf6mr/runs.py).
 runs_dir: data/runs
@@ -62,7 +64,8 @@ autolabel:
   # Labels and clips (sf6mr.labels.AutolabelParams)
   direction_fallback: {1: 2}  # numpad digit -> digit tried when nothing matches exactly:
                               # a down-back press gives the crouching normal (1LP -> 2LP).
-                              # 3 (down-forward) isn't mapped: it may be a command normal.
+                              # 3 (down-forward) isn't mapped: for Chun-Li only 3HP is a crouching
+                              # normal, so it's listed in the move list instead (crHP = 2HP|3HP).
   other_frames: 45         # frames ignored after a press that isn't in the move list
   val_fraction: 0.2        # last 20% of each training video (by press) -> validation
   test_pattern: mixed      # recordings with this in the name are test-only

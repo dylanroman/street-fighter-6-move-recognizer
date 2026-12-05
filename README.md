@@ -1,167 +1,154 @@
 # SF6 Move & Input Recognizer
 
-Recovers the **moves and controller inputs** of Street Fighter 6 characters from
-gameplay video. The pipeline:
+Recognizes Chun-Li's normal moves in Street Fighter 6 gameplay video and recovers the
+inputs that produced them.
 
-1. finds both fighters in every frame,
-2. estimates their 2D skeletons,
-3. classifies short windows of skeleton motion into moves,
-4. maps each move back to the button input that produced it.
+## Where the main training code is
 
-Scope: **Chun-Li's normal moves**, Classic controls: standing and crouching
-LP/MP/HP/LK/MK/HK plus the command normals 6HK and 6MP/4MP (14 moves), and a `no_move`
-class for everything else. Her opponent is tracked too, but only Chun-Li's moves are
-recognized. Special moves, supers and jumping attacks are out of scope.
+The move classifier (ST-GCN++) is trained in
+**[`notebooks/05_train_stgcn.ipynb`](notebooks/05_train_stgcn.ipynb)**. It trains on the
+clips made by [`notebooks/04_autolabel.ipynb`](notebooks/04_autolabel.ipynb) from Training
+Mode recordings, and saves the model to `models/stgcn/chunli/`. The helper functions it
+uses are in [`src/sf6mr/`](src/sf6mr/) (`windows.py` builds the training windows,
+`events.py` turns predictions into moves), and its settings are in the `classifier:`
+section of [`configs/default.yaml`](configs/default.yaml).
 
-```
-video (60 fps)
-  → frames (optional HUD mask)
-  → RTMDet person detection + P1/P2 identity
-  → RTMPose-m keypoints (COCO-17)
-  → normalization (center, scale, face-right)
-  → ST-GCN++ move classifier on 30-frame windows → move events
-  → move list (startup frames) → input timeline + annotated video
-```
+## Dependencies
 
-Ground-truth labels come from SF6's on-screen **input display**, which we read
-automatically with template matching.
+The setup scripts in step 2 below install all of these.
 
-> **No game assets or footage are in this repo.** Bring your own recordings; put them
-> under `data/`, which is gitignored.
-
-## Status
-
-| Phase | What | Status |
+| Dependency | Version | Used for |
 |---|---|---|
-| 1 | Project skeleton, environment, docs | ✅ |
-| 2 | Detection + pose + skeleton visualization (pretrained) | ✅ |
-| 3 | Normalization + tests | ✅ |
-| 4 | Input-display auto-labeler + clip extraction | ⏳ |
-| 5 | ST-GCN++ training, sliding-window inference, event merging | ⏳ |
-| 6 | Move list → input timeline + annotated demo video | ⏳ |
-| 7 | RTMPose fine-tuning on SF6 frames | ⏳ |
-| 8 | Evaluation + ablations | ⏳ |
+| Python | 3.10 | |
+| ffmpeg | 9.0.2 | writing the output videos |
+| PyTorch / torchvision | 2.1.2 / 0.16.2 (`+cu121` on NVIDIA) | running and training the models |
+| MMEngine | 0.10.7 | OpenMMLab model framework |
+| MMCV | 2.1.0 | OpenMMLab operators (compiled from source on a Mac) |
+| MMDetection | 3.3.0 | RTMDet person detector |
+| MMPose | 1.3.2 | RTMPose skeleton model |
+| MMAction2 | 1.2.0 | ST-GCN++ move classifier |
+| NumPy | 1.26.4 | arrays (PyTorch 2.1 needs NumPy 1.x) |
+| OpenCV | 4.10.0.84 | reading and drawing video frames |
+| SciPy, pandas, scikit-learn, Matplotlib, PyYAML, tqdm, Pillow | see `requirements.txt` | maths, tables, metrics, plots, config, progress bars |
+| papermill, ipykernel, pytest | see `requirements.txt` | running notebooks from the terminal, Jupyter kernel, tests |
 
-## Setup
+The exact versions of everything are in [`requirements.txt`](requirements.txt) and the
+setup scripts (`scripts/setup_env_mac.sh`, `scripts/setup_env_cuda.sh`).
 
-You need **Python 3.10**. The OpenMMLab libraries (MMCV in particular) are picky about
-versions, so use the setup scripts rather than installing packages by hand.
+## How to download and run the model
 
-### Mac (Apple Silicon)
+### 1. Download the code
+
+```bash
+git clone https://github.com/dylanroman/street-fighter-6-move-recognizer.git
+cd street-fighter-6-move-recognizer
+```
+
+### 2. Install the requirements
+
+You need **Python 3.10** and **ffmpeg**.
+
+On a Mac with Apple Silicon:
 
 ```bash
 brew install python@3.10 ffmpeg
 xcode-select --install            # if you don't have the command line tools yet
-bash scripts/setup_env_mac.sh     # ~15-25 min: MMCV is compiled from source
-source .venv/bin/activate
-python scripts/check_env.py
+bash scripts/setup_env_mac.sh     # takes 15-25 minutes
 ```
 
-### NVIDIA GPU (Linux or Windows WSL2), for training
-
-You need an NVIDIA driver ≥ 530 (check with `nvidia-smi`). You don't need the CUDA
-toolkit; everything comes as prebuilt CUDA 12.1 wheels.
+On Linux with an NVIDIA GPU (driver 530 or newer):
 
 ```bash
-bash scripts/setup_env_cuda.sh    # set PYTHON=/path/to/python3.10 if needed
+sudo apt install ffmpeg
+bash scripts/setup_env_cuda.sh
+```
+
+On Windows with an NVIDIA GPU (driver 530 or newer), use WSL2, which runs Ubuntu inside
+Windows with full access to the GPU. In PowerShell (as administrator):
+
+```powershell
+wsl --install -d Ubuntu-22.04
+```
+
+Restart, open **Ubuntu** from the Start menu, and run the Linux commands there (clone the
+repository inside Ubuntu, then):
+
+```bash
+sudo apt update && sudo apt install -y python3.10 python3.10-venv python3.10-dev build-essential ffmpeg git
+bash scripts/setup_env_cuda.sh
+```
+
+Don't install a CUDA driver inside Ubuntu: the normal Windows NVIDIA driver is used.
+
+Then activate the environment and check it. The last line should say `OK`:
+
+```bash
 source .venv/bin/activate
 python scripts/check_env.py
 ```
 
-Then download the pretrained detector and pose weights (~150 MB) into `models/`:
+### 3. Download the model weights
+
+The trained move classifier is already in the repository (`models/stgcn/chunli/`).
+Download the pretrained person detector and pose model (about 150 MB):
 
 ```bash
 python scripts/download_weights.py
 ```
 
-`check_env.py` should end with `OK`. It checks versions, devices and MMCV's compiled
-ops, and runs every model once on dummy input. `WARN` lines for CUDA on a Mac, or for
-RTMDet on MPS, are expected.
+(You can also download them from the repository's **Releases** page and put them in `models/`.)
 
-The Mac setup has been tested from a clean install on macOS 26 (Apple Silicon). The
-NVIDIA setup uses the same versions with OpenMMLab's official CUDA wheels, but nobody
-has run it yet. If it fails for you, open an issue with the `check_env.py` output.
+### 4. Add a video
 
-### Pinned versions
+Use one of the two test videos, or your own.
 
-| Package | Version | Note |
+**Test videos:** download `chun_li_mixed_01.mp4` and `chun_li_mixed_02.mp4` from the
+repository's **Releases** page and put them in `data/raw/chunli/`. They are Training Mode
+recordings (about 3 minutes each) of all 14 moves in random order, with walking,
+crouching and jumping in between. The model never saw them during training. When you run
+them in step 5, use these settings:
+
+| Video | `VIDEO` | `PLAYER` |
 |---|---|---|
-| Python | 3.10 | |
-| torch / torchvision | 2.1.2 / 0.16.2 | `+cu121` on NVIDIA |
-| mmengine | 0.10.7 | |
-| mmcv | 2.1.0 | mmdet/mmpose require `<2.2.0` |
-| mmdet | 3.3.0 | RTMDet |
-| mmpose | 1.3.2 | RTMPose |
-| mmaction2 | 1.2.0 | ST-GCN++, installed from the git tag |
-| numpy | 1.26.4 | torch 2.1 needs numpy 1.x |
+| Test video 1 | `data/raw/chunli/chun_li_mixed_01.mp4` | `0` |
+| Test video 2 | `data/raw/chunli/chun_li_mixed_02.mp4` | `0` |
 
-### Troubleshooting
+**Your own video:** put a 1920×1080, 60 fps Street Fighter 6 video with Chun-Li in
+`data/raw/`, for example `data/raw/my_match.mp4`.
 
-- **`mmcv` build fails on Mac:** make sure you're on the Homebrew Python 3.10 and that
-  `setuptools==69.5.1` is installed (the script does both). Then rerun the script; it
-  reuses `.venv`.
-- **`'is_arithmetic' cannot be specialized` while compiling mmcv:** newer Apple clang
-  (macOS 26) rejects a torch 2.1 header. The Mac script already passes
-  `-Wno-invalid-specialization`. If you build by hand, set
-  `CFLAGS="-Wno-invalid-specialization" CXXFLAGS="-Wno-invalid-specialization"`.
-- **`No matching distribution for mmcv==2.1.0` on NVIDIA:** your torch isn't `2.1.2+cu121`,
-  or your Python isn't 3.10. The script refuses to fall back to a source build.
-- **`chumpy` fails to install:** install it with `pip install --no-build-isolation chumpy==0.70`.
-- **`No module named 'mmaction.models.localizers.drn'`:** mmaction2 1.2.0 is missing an
-  `__init__.py` in that folder, so normal installs drop it. Rerun the mmaction2 step of
-  the setup script, which adds the file before installing.
+### 5. Run the model
 
-## Repo layout
+Run these four notebooks in order, with the `.venv` Python as the kernel. In each one, set
+the parameters in the first cell and run all cells:
 
-```
-notebooks/     one Jupyter notebook per pipeline stage; all model code lives here
-src/sf6mr/     model-free helpers the notebooks import (config, normalization, ...)
-scripts/       environment setup, check_env.py, download_weights.py
-configs/       pipeline config (default.yaml), move lists, model configs
-data/          your footage, templates, labels, stage outputs (gitignored)
-models/        model weights (gitignored)
-results/       metrics (CSV) and plots (PNG)
-tests/         unit tests on synthetic data
-```
+| Step | Notebook | Set in the first cell |
+|---|---|---|
+| a | `notebooks/02_detect_pose.ipynb` | `VIDEO = "data/raw/my_match.mp4"` |
+| b | `notebooks/03_normalize.ipynb` | `VIDEO = "data/raw/my_match.mp4"` |
+| c | `notebooks/05_classify.ipynb` | `VIDEO = "data/raw/my_match.mp4"`, `PLAYER = 0` if Chun-Li starts on the left, `1` if she starts on the right |
+| d | `notebooks/06_timeline.ipynb` | `VIDEO = "data/raw/my_match.mp4"` |
 
-Each stage is a notebook (`notebooks/02_detect_pose.ipynb`, `03_normalize.ipynb`, ...)
-that saves its output to `data/runs/<video_name>/`, so you can inspect or rerun any step
-on its own. Open it with the `.venv` Python as the kernel, set the parameters in the
-first cell (config file, video, overrides such as `device=mps`), then run all cells.
-
-## Running the pipeline
-
-### 1. Detection, P1/P2 and pose: `notebooks/02_detect_pose.ipynb`
-
-Put a 60 fps recording in `data/raw/`, set `VIDEO` in the first cell, and run all cells.
-It writes to `data/runs/<video_name>/`:
-
-| File | What |
-|---|---|
-| `frames.json` | fps, size, frame count, HUD mask |
-| `detections.npz` | every detected person box, and which two are P1 / P2 in each frame |
-| `keypoints.npz` | 17 COCO keypoints per fighter per frame, `(frames, 2, 17, 3)`: x, y, score |
-| `annotated.mp4` | the video with P1 (pink) and P2 (blue) boxes and skeletons |
-
-P1 is whoever starts on the left. Stage spectators are filtered out, and each fighter
-keeps their P1/P2 label through side switches. When the tracker isn't sure (Super
-cinematics, one fighter hidden behind the other) it leaves that fighter out for those
-frames rather than guessing. On an M-series Mac with `device=mps` it takes about
-70 s for 20 s of 1080p footage.
-
-### 2. Normalization: `notebooks/03_normalize.ipynb`
-
-Run it on the same video after step 1 (no models, a few seconds). It turns each
-fighter's pixel keypoints into a body-relative skeleton that always faces right
-(x = forward, y = up, measured in torso lengths from the hips), so a move looks the
-same whichever side of the screen it's done from. It also fills short gaps, fixes
-moments where the pose model swapped a fighter's left and right limbs, lightly smooths,
-and works out which way each fighter is facing. It writes `normalized.npz` and a check
-video, `normalized.mp4`, showing the original frame next to both normalized skeletons.
-
-## Tests
+Or run them all from the terminal:
 
 ```bash
-pytest -m "not slow"     # quick
-pytest                   # also builds every model once on CPU
+V=data/raw/my_match.mp4
+papermill -k python3 --cwd notebooks notebooks/02_detect_pose.ipynb /tmp/02.ipynb -p VIDEO $V
+papermill -k python3 --cwd notebooks notebooks/03_normalize.ipynb  /tmp/03.ipynb -p VIDEO $V
+papermill -k python3 --cwd notebooks notebooks/05_classify.ipynb   /tmp/05.ipynb -p VIDEO $V -p PLAYER 0
+papermill -k python3 --cwd notebooks notebooks/06_timeline.ipynb   /tmp/06.ipynb -p VIDEO $V
 ```
+
+The notebooks pick the GPU automatically: an NVIDIA GPU (Windows or Linux), else the
+Apple GPU on a Mac, else the CPU. To choose yourself, set `OVERRIDES = ["device=cuda"]`
+(or `mps`, `cpu`) in a notebook's first cell, or add `-p OVERRIDES '["device=cpu"]'` to
+its papermill line.
+
+### 6. See the results
+
+Everything is written to `data/runs/my_match/`:
+
+- **`timeline.mp4`**: the video with Chun-Li's skeleton, the move she is doing, and a
+  scrolling list of the inputs that produced it
+- **`timeline.csv`**: every recognized move with its frame, time and input
+- `events.csv`: the detected moves with their start and end frames
+- `annotated.mp4`: both fighters' boxes and skeletons

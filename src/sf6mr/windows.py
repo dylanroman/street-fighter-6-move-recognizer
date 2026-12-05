@@ -53,7 +53,7 @@ def player_sequence(joints: np.ndarray, player: int) -> tuple[np.ndarray, np.nda
 
 def raw_sequence(keypoints: np.ndarray, player: int, width: int, height: int,
                  min_score: float = 0.3) -> tuple[np.ndarray, np.ndarray]:
-    """Ablation input without stage-3 normalization: the player's pixel keypoints
+    """Model input without stage-3 normalization: the player's pixel keypoints
     (stage 2, ``keypoints (T, 2, 17, 3)``) centred on the frame centre and divided by
     the frame height (y down, no hip-centring, no mirroring, no gap filling).
     Joints below ``min_score`` count as missing, as in stage 3."""
