@@ -5,7 +5,7 @@
 # Inference device for detection/pose/classification: cpu | mps | cuda | cuda:0
 device: cpu
 
-# Every stage writes to <runs_dir>/<video_stem>/ (see CLAUDE.md for the file list).
+# Every stage writes to <runs_dir>/<video_stem>/ (file list in src/sf6mr/runs.py).
 runs_dir: data/runs
 
 video:

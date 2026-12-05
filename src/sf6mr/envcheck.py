@@ -17,7 +17,7 @@ from pathlib import Path
 import numpy as np
 
 # Pinned versions. If you change one, re-run scripts/check_env.py on BOTH the
-# Mac and the training machine and update README.md / CLAUDE.md.
+# Mac and the training machine and update README.md.
 EXPECTED_VERSIONS = {
     "torch": "2.1.2",
     "torchvision": "0.16.2",
