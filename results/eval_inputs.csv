@@ -1,0 +1,3 @@
+video,true_inputs,predicted_inputs,edit_distance,error_rate
+chun_li_mixed_01,113,119,32,0.283
+chun_li_mixed_02,121,95,49,0.405

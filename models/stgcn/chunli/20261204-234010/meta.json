@@ -1,0 +1,66 @@
+{
+  "run": "20261204-234010",
+  "character": "chunli",
+  "classes": [
+    "no_move",
+    "stLP",
+    "stMP",
+    "stHP",
+    "stLK",
+    "stMK",
+    "stHK",
+    "crLP",
+    "crMP",
+    "crHP",
+    "crLK",
+    "crMK",
+    "crHK",
+    "6HK",
+    "64MP"
+  ],
+  "created": "2026-12-04T23:59:49",
+  "model_config": "configs/mmaction/stgcnpp_coco17.py",
+  "window": 30,
+  "min_coverage": 0.6,
+  "zero_score": false,
+  "input": "normalized",
+  "clips_csv": "/Users/dylanroman/VSCodeProjects/Academia/CalPolyPomona/4210/street-fighter-6-move-recognizer/data/datasets/chunli/clips.csv",
+  "clips_sha256": "99a21b7b637832c78f0c681dafd833a164b22f7bfc158e2ef81c71138e24e89b",
+  "overrides": [],
+  "device": "mps",
+  "epochs_run": 25,
+  "best_epoch": 15,
+  "train_minutes": 18.0,
+  "windows": {
+    "train": 7211,
+    "val": 1862
+  },
+  "window_params": {
+    "window": 30,
+    "center_step": 2,
+    "no_move_centers": 2,
+    "min_coverage": 0.6,
+    "scale": 0.1,
+    "rotate_deg": 8.0,
+    "jitter": 0.02,
+    "drop_joint": 0.05
+  },
+  "event_params": {
+    "smooth": 5,
+    "merge_gap": 4,
+    "min_event_frames": 4,
+    "min_event_fraction": 0.33,
+    "min_confidence": 0.0
+  },
+  "val": {
+    "window_acc": 0.9924812030075187,
+    "window_bal_acc": 0.9983525535420099,
+    "clip_acc": 1.0,
+    "event_precision": 0.8857142857142857,
+    "event_recall": 0.8303571428571429,
+    "event_f1": 0.8571428571428572,
+    "tolerance": 8
+  },
+  "start_offset": 4,
+  "smoke": false
+}
