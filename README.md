@@ -8,7 +8,10 @@ gameplay video. The pipeline:
 3. classifies short windows of skeleton motion into moves,
 4. maps each move back to the button input that produced it.
 
-Scope: **Chun-Li** (primary) and **Ken**, Classic controls, ~15 moves each.
+Scope: **Chun-Li's normal moves**, Classic controls: standing and crouching
+LP/MP/HP/LK/MK/HK plus the command normals 6HK and 6MP/4MP (14 moves), and a `no_move`
+class for everything else. Her opponent is tracked too, but only Chun-Li's moves are
+recognized. Special moves, supers and jumping attacks are out of scope.
 
 ```
 video (60 fps)

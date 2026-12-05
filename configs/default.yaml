@@ -22,11 +22,10 @@ hud_mask:
   # Example: health bars, timer and player cards
   #   - [0.00, 0.00, 1.00, 0.10]
 
-characters: [chunli, ken]   # chunli is the primary character
+characters: [chunli]   # only Chun-Li's moves are classified; the opponent is still tracked
 
 movelists:
   chunli: configs/movelists/chunli.csv
-  ken: configs/movelists/ken.csv
 
 # Stage 2: RTMDet-m person detector. On MPS the network runs on the GPU and only
 # post-processing (NMS, which has no MPS kernel in mmcv) runs on the CPU.
@@ -54,7 +53,24 @@ render:
 # Any field of sf6mr.normalize.NormalizeParams, e.g. `max_gap: 10` or `smooth_window: 0`.
 normalize: {}
 
+# Phase 4: input-display auto-labeler (04_autolabel). Training recordings only.
+datasets_dir: data/datasets   # clips.csv per character goes to <datasets_dir>/<character>/
+autolabel:
+  templates: data/templates/input_display  # icon templates + masks + layout.json (from the user's recordings)
+  # Reading the display (sf6mr.inputdisplay.ReadParams)
+  max_error: 25.0          # masked mean abs difference (0-255) below which an icon matches
+  # Labels and clips (sf6mr.labels.AutolabelParams)
+  direction_fallback: {1: 2}  # numpad digit -> digit tried when nothing matches exactly:
+                              # a down-back press gives the crouching normal (1LP -> 2LP).
+                              # 3 (down-forward) isn't mapped: it may be a command normal.
+  other_frames: 45         # frames ignored after a press that isn't in the move list
+  val_fraction: 0.2        # last 20% of each training video (by press) -> validation
+  test_pattern: mixed      # recordings with this in the name are test-only
+  no_move_window: 30       # no_move clips: 30-frame windows ...
+  no_move_stride: 30       # ... not overlapping ...
+  no_move_margin: 6        # ... and at least 6 frames from any move
+  min_coverage: 0.8        # clips need Chun-Li's hips in >= 80% of their frames
+
 # Stage settings are added as each phase is implemented:
-#   autolabel / clips       -> Phase 4
 #   classifier / events     -> Phase 5
 #   timeline / render       -> Phase 6

@@ -39,3 +39,4 @@ importlib-metadata==8.5.0   # imported by mmaction.utils
 # Dev
 pytest==8.3.3
 ipykernel==6.29.5
+papermill==2.6.0           # run a stage notebook on many videos: papermill NB OUT -p VIDEO ...

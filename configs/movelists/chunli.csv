@@ -1,0 +1,15 @@
+move_id,display_name,input_notation,startup_frames,total_frames
+stLP,Standing Light Punch,5LP,4,13
+stMP,Standing Medium Punch,5MP,5,18
+stHP,Standing Heavy Punch,5HP,13,35
+stLK,Standing Light Kick,5LK,5,17
+stMK,Standing Medium Kick,5MK,7,26
+stHK,Standing Heavy Kick,5HK,14,34
+crLP,Crouching Light Punch,2LP,4,13
+crMP,Crouching Medium Punch,2MP,6,23
+crHP,Crouching Heavy Punch,2HP,11,41
+crLK,Crouching Light Kick,2LK,4,15
+crMK,Crouching Medium Kick,2MK,7,28
+crHK,Crouching Heavy Kick,2HK,9,33
+6HK,6HK,6HK,16,40
+64MP,6MP / 4MP,6MP|4MP,7,24

@@ -4,7 +4,23 @@ from sf6mr.config import apply_overrides, load_config
 def test_default_config_loads():
     cfg = load_config()
     assert cfg["video"]["fps"] == 60
-    assert set(cfg["characters"]) == {"chunli", "ken"}
+    assert cfg["characters"] == ["chunli"]
+
+
+def test_movelists_exist_and_have_the_required_columns():
+    import csv
+
+    from sf6mr.config import resolve_path
+
+    cfg = load_config()
+    for ch in cfg["characters"]:
+        with open(resolve_path(cfg["movelists"][ch]), newline="") as f:
+            rows = list(csv.DictReader(f))
+        assert rows and list(rows[0]) == ["move_id", "display_name", "input_notation", "startup_frames", "total_frames"]
+        ids = [r["move_id"] for r in rows]
+        assert len(ids) == len(set(ids))
+        for r in rows:
+            assert 0 < int(r["startup_frames"]) <= int(r["total_frames"]), r
 
 
 def test_overrides_parse_types_and_create_keys():

@@ -35,6 +35,33 @@ normalized.npz  (sf6mr.normalize.normalize_sequence)
       grounded  (T, 2)        bool     lowest ankle on the ground line
       lr_fixes  (2,)          int      left/right limb swaps undone per player
       params    ()            str      JSON of the NormalizeParams used
+
+inputs.npz  (sf6mr.inputdisplay.read_frames; training recordings with the input display)
+      direction  (T,)    int8     newest input row's screen direction, index into
+                                  inputdisplay.DIRECTIONS; -1 = display unreadable
+      dir_error  (T,)    float32  template error of that direction icon
+      buttons    (T, 6)  bool     buttons on the newest row (inputdisplay.BUTTONS order)
+      meta       ()      str      JSON: templates directory, read params
+
+labels.npz  (stage 4, sf6mr.labels)
+      labels          (T,)     int16  0 = no_move, 1..K = classes[k], -1 = ignore
+      classes         ()       str    JSON list: ["no_move", move_id, ...] (move-list order)
+      player          ()       int8   tracked fighter (0 = P1, 1 = P2) the inputs belong to
+      split_boundary  ()       int32  first validation frame (train before it)
+      press_frame     (N,)     int32  one row per button press
+      press_buttons   (N, 6)   bool   newly pressed buttons
+      press_direction (N,)     int8   screen direction (index into DIRECTIONS)
+      press_facing    (N,)     int8   +1 right, -1 left, 0 unknown
+      press_digit     (N,)     int8   numpad digit relative to the player, 0 = unknown
+      press_airborne  (N,)     bool   ankles above the ground line (jump-in)
+      press_class     (N,)     int16  class index, -1 = not in the move list (ignored)
+      press_truncated (N,)     bool   span cut short by the next press
+      params          ()       str    JSON of the AutolabelParams used
+
+<datasets_dir>/<character>/clips.csv  (stage 4, all videos)
+    video, kind (move | no_move), label, class_index, press_frame (-1 for no_move),
+    start, end (frame range [start, end) in that video), total_frames, truncated,
+    coverage (share of frames with the player's hips), split (train | val | test).
 """
 
 from __future__ import annotations
@@ -137,4 +164,54 @@ def load_normalized(path: Path) -> dict:
     with np.load(path) as z:
         out = {k: z[k] for k in z.files}
     out["params"] = json.loads(str(out["params"]))
+    return out
+
+
+# ---------------------------------------------------------------- inputs.npz / labels.npz
+
+def save_inputs(path: Path, reading: dict, meta: dict) -> None:
+    np.savez_compressed(
+        path,
+        direction=np.asarray(reading["direction"], np.int8),
+        dir_error=np.asarray(reading["dir_error"], np.float32),
+        buttons=np.asarray(reading["buttons"], bool),
+        meta=np.array(json.dumps(meta)),
+    )
+
+
+def load_inputs(path: Path) -> dict:
+    with np.load(path) as z:
+        out = {k: z[k] for k in z.files}
+    out["meta"] = json.loads(str(out["meta"]))
+    return out
+
+
+_LABEL_DTYPES = {
+    "labels": np.int16, "player": np.int8, "split_boundary": np.int32,
+    "press_frame": np.int32, "press_buttons": bool, "press_direction": np.int8,
+    "press_facing": np.int8, "press_digit": np.int8, "press_airborne": bool,
+    "press_class": np.int16, "press_truncated": bool,
+}
+
+
+def save_labels(path: Path, result: dict, classes: list[str], params) -> None:
+    missing = set(_LABEL_DTYPES) - set(result)
+    if missing:
+        raise ValueError(f"labels result is missing {sorted(missing)}")
+    n = len(result["press_frame"])
+    for k in _LABEL_DTYPES:
+        if k.startswith("press_") and len(result[k]) != n:
+            raise ValueError(f"{k} has {len(result[k])} rows, press_frame has {n}")
+    arrays = {k: np.asarray(result[k], dt) for k, dt in _LABEL_DTYPES.items()}
+    np.savez_compressed(path, **arrays, classes=np.array(json.dumps(list(classes))),
+                        params=np.array(json.dumps(asdict(params))))
+
+
+def load_labels(path: Path) -> dict:
+    with np.load(path) as z:
+        out = {k: z[k] for k in z.files}
+    out["classes"] = json.loads(str(out["classes"]))
+    out["params"] = json.loads(str(out["params"]))
+    out["player"] = int(out["player"])
+    out["split_boundary"] = int(out["split_boundary"])
     return out
