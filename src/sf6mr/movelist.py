@@ -90,6 +90,33 @@ def load_movelist(path: str | Path) -> list[Move]:
     return moves
 
 
+def numpad_to_screen(digit: int, facing: int) -> str | None:
+    """Numpad digit relative to the character -> screen direction name (the inverse of
+    ``screen_to_numpad``). None if it depends on facing and facing is unknown (0)."""
+    if digit in (2, 5, 8):
+        facing = 1
+    if facing not in (1, -1):
+        return None
+    d = digit if facing == 1 else _MIRROR[digit]
+    return next(k for k, v in _FACING_RIGHT.items() if v == d)
+
+
+def format_input(digit: int, buttons) -> str:
+    """``(6, {hk})`` -> ``"6HK"``; ``(5, {lp, lk})`` -> ``"5LP+LK"`` (button order LP MP HP LK MK HK)."""
+    return f"{digit}" + "+".join(b.upper() for b in BUTTONS if b in buttons)
+
+
+def move_inputs(move: Move, facing: int) -> list[dict]:
+    """The input(s) that perform ``move`` for a character facing ``facing``: one dict per
+    alternative with ``numpad`` (``"6HK"``), ``screen_direction`` (``"left"`` when facing
+    left; None if facing is unknown and it matters) and ``buttons`` (``"HK"``)."""
+    return [
+        {"numpad": format_input(d, b), "screen_direction": numpad_to_screen(d, facing),
+         "buttons": "+".join(x.upper() for x in BUTTONS if x in b)}
+        for d, b in move.inputs
+    ]
+
+
 def resolve_move(digit: int | None, buttons, moves: list[Move], fallback: dict | None = None) -> Move | None:
     """The move a grounded press of ``buttons`` with numpad ``digit`` performs.
 

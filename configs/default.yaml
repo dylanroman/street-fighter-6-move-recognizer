@@ -71,6 +71,37 @@ autolabel:
   no_move_margin: 6        # ... and at least 6 frames from any move
   min_coverage: 0.8        # clips need Chun-Li's hips in >= 80% of their frames
 
-# Stage settings are added as each phase is implemented:
-#   classifier / events     -> Phase 5
-#   timeline / render       -> Phase 6
+# Phase 5: ST-GCN++ move classifier (05_train_stgcn, 05_classify).
+classifier:
+  config: configs/mmaction/stgcnpp_coco17.py
+  models_dir: models/stgcn          # runs go to <models_dir>/<character>/<run>/
+  window: 30                        # frames per window; a window predicts its centre frame's label
+  center_step: 2                    # training windows: one centred every 2 frames of a move
+  no_move_centers: 2                # ... and 2 per no_move clip
+  min_coverage: 0.6                 # windows need Chun-Li's hips in >= 60% of frames
+  min_clip_coverage: 0.8            # clips used for training/validation need >= 80%
+  windows_per_epoch: 4000           # class-balanced sample of training windows per epoch
+  epochs: 40
+  batch_size: 64
+  lr: 0.001                         # AdamW, cosine decay
+  weight_decay: 0.0005
+  patience: 10                      # stop after this many epochs without a better val accuracy
+  seed: 0
+  inference_batch: 256
+  # augmentation (sf6mr.windows.WindowParams)
+  scale: 0.1
+  rotate_deg: 8.0
+  jitter: 0.02
+  drop_joint: 0.05
+
+# Per-frame predictions -> move events (sf6mr.events.EventParams)
+events:
+  smooth: 5                # probability moving average (frames)
+  merge_gap: 4             # same-move runs this close are one event
+  min_event_frames: 4      # events shorter than max(4, 0.33 * total_frames) are dropped
+  min_event_fraction: 0.33
+  min_confidence: 0.0
+
+# Phase 8: an event matches a true press of the same move within this many frames.
+evaluation:
+  tolerance: 8

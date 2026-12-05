@@ -54,6 +54,25 @@ def test_resolve_move(moves):
     assert get(5, {"lp", "mp"}) is None
 
 
+def test_move_to_input_mapping(moves):
+    """Required: move -> input, with forward/back turned into screen directions by facing."""
+    from sf6mr.movelist import move_inputs, numpad_to_screen
+
+    by_id = {m.move_id: m for m in moves}
+    assert move_inputs(by_id["stLP"], 1) == [{"numpad": "5LP", "screen_direction": "neutral", "buttons": "LP"}]
+    assert move_inputs(by_id["crLP"], -1)[0]["screen_direction"] == "down"         # 2 doesn't depend on facing
+    assert move_inputs(by_id["6HK"], 1)[0]["screen_direction"] == "right"          # forward = right ...
+    assert move_inputs(by_id["6HK"], -1)[0]["screen_direction"] == "left"          # ... or left
+    assert move_inputs(by_id["6HK"], 0)[0]["screen_direction"] is None             # unknown facing
+    alts = move_inputs(by_id["64MP"], -1)
+    assert [a["numpad"] for a in alts] == ["6MP", "4MP"] and [a["screen_direction"] for a in alts] == ["left", "right"]
+    assert move_inputs(by_id["throw"], 1)[0] == {"numpad": "5LP+LK", "screen_direction": "neutral", "buttons": "LP+LK"}
+    # numpad_to_screen inverts screen_to_numpad for every direction and facing
+    for d in ("neutral", "up", "down", "left", "right", "up_left", "up_right", "down_left", "down_right"):
+        for f in (1, -1):
+            assert numpad_to_screen(screen_to_numpad(d, f), f) == d
+
+
 def test_load_movelist_validates(tmp_path, moves):
     assert [m.move_id for m in moves][:2] == ["stLP", "crLP"] and moves[3].total_frames == 40
     head = "move_id,display_name,input_notation,startup_frames,total_frames\n"

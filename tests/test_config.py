@@ -45,3 +45,6 @@ def test_model_configs_resolve():
     pose = Config.fromfile(resolve_path(cfg["pose"]["config"]))
     assert pose.model.head.out_channels == 17 and pose.codec.input_size == (192, 256)
     assert pose.model.backbone.init_cfg is None
+    gcn = Config.fromfile(resolve_path(cfg["classifier"]["config"]))
+    assert gcn.model.backbone.data_bn_type == "none"  # its gradient is wrong on MPS (torch 2.1.2)
+    assert gcn.model.backbone.graph_cfg.layout == "coco" and gcn.model.cls_head.in_channels == 256

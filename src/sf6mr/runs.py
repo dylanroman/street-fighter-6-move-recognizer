@@ -62,6 +62,24 @@ labels.npz  (stage 4, sf6mr.labels)
     video, kind (move | no_move), label, class_index, press_frame (-1 for no_move),
     start, end (frame range [start, end) in that video), total_frames, truncated,
     coverage (share of frames with the player's hips), split (train | val | test).
+
+<models_dir>/<character>/<run>/  (05_train_stgcn; ``latest.txt`` next to the runs names the newest)
+      best.pth      model state_dict of the best validation epoch
+      meta.json     classes, window/event params, model config, clips.csv sha256,
+                    start offset, validation metrics, device, timing
+      history.csv   per-epoch loss and accuracy
+
+predictions.npz  (05_classify)
+      probs      (T, K)  float32  class probabilities for each frame (window centred on it);
+                                  NaN where the player's skeleton was too sparse
+      classes    ()      str      JSON list (index 0 = no_move)
+      meta       ()      str      JSON: model run, player, window, clips sha256
+
+events.csv  (05_classify): move_id, class_index, start, end (exclusive), confidence
+
+timeline.json / timeline.csv  (06_timeline): one row per input: frame, time_s, move_id,
+    display_name, input (numpad), screen_input (arrow + buttons), screen_input_ascii,
+    facing, event_start, event_end, confidence
 """
 
 from __future__ import annotations
@@ -205,6 +223,44 @@ def save_labels(path: Path, result: dict, classes: list[str], params) -> None:
     arrays = {k: np.asarray(result[k], dt) for k, dt in _LABEL_DTYPES.items()}
     np.savez_compressed(path, **arrays, classes=np.array(json.dumps(list(classes))),
                         params=np.array(json.dumps(asdict(params))))
+
+
+def file_sha256(path: Path) -> str:
+    import hashlib
+
+    return hashlib.sha256(Path(path).read_bytes()).hexdigest()
+
+
+# ---------------------------------------------------------------- models / predictions
+
+def model_root(cfg: dict, character: str) -> Path:
+    return resolve_path(cfg["classifier"].get("models_dir", "models/stgcn")) / character
+
+
+def resolve_model_run(cfg: dict, character: str, run: str = "latest") -> Path:
+    """The run directory for ``run`` (a run name, or "latest")."""
+    root = model_root(cfg, character)
+    if run == "latest":
+        f = root / "latest.txt"
+        if not f.exists():
+            raise FileNotFoundError(f"no trained model in {root}: run 05_train_stgcn first")
+        run = f.read_text().strip()
+    d = root / run
+    if not (d / "meta.json").exists():
+        raise FileNotFoundError(f"{d} has no meta.json")
+    return d
+
+
+def save_predictions(path: Path, probs: np.ndarray, classes: list[str], meta: dict) -> None:
+    p = np.asarray(probs, np.float32)
+    if p.ndim != 2 or p.shape[1] != len(classes):
+        raise ValueError(f"probs must be (T, {len(classes)}), got {p.shape}")
+    np.savez_compressed(path, probs=p, classes=np.array(json.dumps(list(classes))), meta=np.array(json.dumps(meta)))
+
+
+def load_predictions(path: Path) -> dict:
+    with np.load(path) as z:
+        return {"probs": z["probs"], "classes": json.loads(str(z["classes"])), "meta": json.loads(str(z["meta"]))}
 
 
 def load_labels(path: Path) -> dict:

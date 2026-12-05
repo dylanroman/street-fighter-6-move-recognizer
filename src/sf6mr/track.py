@@ -61,6 +61,8 @@ class TrackerParams:
     identity_margin: float = 0.1     # a fighter never takes a box that matches the *other* fighter's
                                      # template this much better than its own, and a re-found box must
                                      # match its own template this much better than the other's
+    reacquire_margin: float = 0.06   # re-finding with two boxes (both lost, or one tracked): the
+                                     # assignment's total similarity must beat the swapped one by this
     template_frames: int = 30        # clean frames averaged into each fighter's template; then frozen
     min_colorful: float = 0.5        # template frames need at least this share of saturated pixels in both
                                      # boxes (skips the black-and-white round intro and flashes)
@@ -212,6 +214,24 @@ class _Appearance:
         return False
 
 
+def _best_pair(boxes: np.ndarray, hists: np.ndarray, ground: list[int], templates: np.ndarray,
+               p: TrackerParams) -> tuple[int, int] | None:
+    """(P1 box, P2 box) among the highest-scoring ground boxes whose assignment beats
+    the swapped one by ``reacquire_margin`` (best total similarity first), or None."""
+    cands = sorted(ground, key=lambda c: -boxes[c, 4])[:4] if boxes.shape[1] > 4 else ground[:4]
+    s = similarity(hists[cands][:, None, :], templates[None])  # (n, 2)
+    best, best_keep = None, -np.inf
+    for a in range(len(cands)):
+        for b in range(len(cands)):
+            if a == b or iou(boxes[cands[a]][None, :4], boxes[cands[b]][None, :4])[0, 0] > 0.5:
+                continue
+            keep = s[a, 0] + s[b, 1]
+            if (keep - (s[a, 1] + s[b, 0]) >= p.reacquire_margin and min(s[a, 0], s[b, 1]) >= p.reliable_similarity
+                    and keep > best_keep):
+                best, best_keep = (cands[a], cands[b]), keep
+    return best
+
+
 def _on_ground(boxes: np.ndarray, frame_h: int, p: TrackerParams) -> np.ndarray:
     h = boxes[:, 3] - boxes[:, 1]
     return (boxes[:, 3] >= p.ground_min * frame_h) & (h >= p.min_height * frame_h)
@@ -294,16 +314,34 @@ def assign_fighters(
                     two = sorted((ground[k] for k in np.argsort(-hts)[:2]), key=lambda c: boxes[c, 0] + boxes[c, 2])
                     taken[0], taken[1] = two
             else:
+                if templates is not None and len(need) == 2 and len(ground) >= 2:
+                    # Both lost: re-find them together. Even when the two templates are alike
+                    # (big boxes that are mostly stage), the right assignment of two boxes
+                    # beats the swapped one.
+                    pair = _best_pair(boxes, hists, ground, templates, p)
+                    if pair is not None:
+                        taken[0], taken[1] = pair
+                        ground = [g for g in ground if g not in pair]
+                        need = []
                 for i in need:
                     if not ground:
                         break
                     if templates is not None:
-                        # Best appearance match, and it must look more like this fighter than the other.
                         own = similarity(hists[ground], templates[i])
                         other = similarity(hists[ground], templates[1 - i])
-                        k = int(np.argmax(own - other))
-                        if own[k] < max(other[k] + p.identity_margin, p.reliable_similarity):
-                            continue
+                        if (1 - i) in taken:
+                            # The other fighter is tracked: compare "this box is i and the tracked
+                            # box is the other" with the swapped assignment.
+                            so = similarity(hists[taken[1 - i]], templates)
+                            margin = (own + so[1 - i]) - (other + so[i])
+                            k = int(np.argmax(margin))
+                            if margin[k] < p.reacquire_margin or own[k] < p.reliable_similarity:
+                                continue
+                        else:
+                            # Best appearance match, and it must look more like this fighter than the other.
+                            k = int(np.argmax(own - other))
+                            if own[k] < max(other[k] + p.identity_margin, p.reliable_similarity):
+                                continue
                         c = ground[k]
                     elif (1 - i) in taken:
                         oc = _center(boxes[taken[1 - i]])  # farthest from the other fighter

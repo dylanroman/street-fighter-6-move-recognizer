@@ -129,6 +129,42 @@ def test_identity_follows_colours_when_boxes_trade_places():
     assert np.allclose(cx[55:, 1], 700)
 
 
+def _mostly_stage(hue_bin, share=0.06):
+    """A box that is mostly grey stage plus a little of the fighter's colour (training-stage
+    zoom): the two fighters' histograms end up very alike."""
+    h = np.zeros(HIST_BINS)
+    h[9, 1] = 1 - share           # the stage
+    h[hue_bin, -1] = share        # the fighter
+    return h.ravel()
+
+
+def test_both_lost_are_refound_together_even_with_alike_templates():
+    # A (P1) and B (P2) are apart for 40 frames (templates are built), both vanish for
+    # 60 frames (> max_lost), then come back crossed: A at 1300, B at 500. Each box alone
+    # is too ambiguous (templates ~0.97 alike), but the pair is not.
+    ha, hb = _mostly_stage(0), _mostly_stage(12)
+    assert track.similarity(ha, hb) > 0.9
+    per, feats = [], []
+    for t in range(160):
+        if t < 40:
+            per.append([fighter(500), fighter(1300)])
+            feats.append(np.stack([ha, hb]))
+        elif t < 100:
+            per.append([])
+            feats.append(np.zeros((0, HIST_DIM)))
+        else:
+            per.append([fighter(500), fighter(1300)])
+            feats.append(np.stack([hb, ha]))   # B is now on the left
+    p = TrackerParams(reliable_similarity=0.5)
+    f, _ = assign_fighters(frames_of(*per), H, p, features=feats)
+    cx = cx_of(f)
+    assert np.isnan(cx[40:100]).all()
+    assert np.allclose(cx[100:, 0], 1300) and np.allclose(cx[100:, 1], 500)   # crossed, identities kept
+    # Without the pair rule a lone box needs a 0.1 margin it doesn't have: nothing would be re-found.
+    f2, _ = assign_fighters(frames_of(*per), H, TrackerParams(reliable_similarity=0.5, reacquire_margin=9), features=feats)
+    assert np.isnan(cx_of(f2)[100:]).all()
+
+
 def test_swap_check_swaps_back_to_last_confirmed_frame():
     # The swap check on its own: identities confirmed up to frame 9, then the boxes
     # match the other fighter's template for swap_frames frames in a row.

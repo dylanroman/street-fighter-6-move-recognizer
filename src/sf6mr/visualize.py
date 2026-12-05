@@ -26,6 +26,43 @@ def _lighter(c, f=0.45):
     return tuple(int(v + (255 - v) * f) for v in c)
 
 
+# ---------------------------------------------------------------- input icons (OpenCV fonts are ASCII-only)
+
+_DIR_VEC = {"up": (0, -1), "down": (0, 1), "left": (-1, 0), "right": (1, 0),
+            "up_left": (-1, -1), "up_right": (1, -1), "down_left": (-1, 1), "down_right": (1, 1)}
+# Button colours like SF6 Classic's input display: light = cyan, medium = yellow, heavy = red (BGR)
+BUTTON_COLORS = {"L": (230, 220, 90), "M": (60, 220, 240), "H": (90, 80, 230)}
+
+
+def draw_direction(img: np.ndarray, center: tuple[int, int], direction: str | None, r: int = 14,
+                   color=(255, 255, 255)) -> None:
+    """Draw a direction icon in place: an arrow, a circled N for neutral, ? if unknown."""
+    cx, cy = center
+    if direction == "neutral" or direction is None:
+        cv2.circle(img, (cx, cy), r, color, 2, cv2.LINE_AA)
+        text = "N" if direction else "?"
+        (w, h), _ = cv2.getTextSize(text, cv2.FONT_HERSHEY_SIMPLEX, r / 26, 2)
+        cv2.putText(img, text, (cx - w // 2, cy + h // 2), cv2.FONT_HERSHEY_SIMPLEX, r / 26, color, 2, cv2.LINE_AA)
+        return
+    dx, dy = _DIR_VEC[direction]
+    n = (dx * dx + dy * dy) ** 0.5
+    ux, uy = dx / n * r, dy / n * r
+    cv2.arrowedLine(img, (int(cx - ux), int(cy - uy)), (int(cx + ux), int(cy + uy)), color, 3, cv2.LINE_AA,
+                    tipLength=0.45)
+
+
+def draw_buttons(img: np.ndarray, left: int, cy: int, buttons: str, r: int = 13) -> int:
+    """Draw buttons like ``"HK"`` or ``"LP+LK"`` as coloured discs with P/K; returns the x after them."""
+    x = left + r
+    for b in [b for b in buttons.split("+") if b]:
+        cv2.circle(img, (x, cy), r, BUTTON_COLORS.get(b[0], (200, 200, 200)), -1, cv2.LINE_AA)
+        cv2.circle(img, (x, cy), r, (40, 40, 40), 1, cv2.LINE_AA)
+        (w, h), _ = cv2.getTextSize(b[1:], cv2.FONT_HERSHEY_SIMPLEX, r / 24, 2)
+        cv2.putText(img, b[1:], (x - w // 2, cy + h // 2), cv2.FONT_HERSHEY_SIMPLEX, r / 24, (30, 30, 30), 2, cv2.LINE_AA)
+        x += 2 * r + 4
+    return x
+
+
 def draw_frame(
     frame: np.ndarray,
     fighters: np.ndarray | None = None,

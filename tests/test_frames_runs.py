@@ -113,3 +113,14 @@ def test_normalized_roundtrip(tmp_path):
     assert set(res) <= set(back) and back["params"]["max_gap"] == NormalizeParams().max_gap
     assert back["joints"].shape == (4, 2, 17, 3) and np.isnan(back["joints"]).all()
     assert back["facing"].dtype == np.int8 and (back["facing"] == 0).all()
+
+
+def test_input_icons_draw_inside_the_image():
+    img = np.zeros((60, 200, 3), np.uint8)
+    for k, d in enumerate(["neutral", "left", "down_right", None]):
+        visualize.draw_direction(img, (20 + 40 * k, 30), d)
+    assert img.any()
+    img2 = np.zeros((40, 200, 3), np.uint8)
+    end = visualize.draw_buttons(img2, 5, 20, "LP+LK")
+    assert end > 5 + 2 * 26 and img2[20, 18].any()
+    assert visualize.draw_buttons(img2, 5, 20, "") == 5 + 13
