@@ -13,6 +13,10 @@ uses are in [`src/sf6mr/`](src/sf6mr/) (`windows.py` builds the training windows
 `events.py` turns predictions into moves), and its settings are in the `classifier:`
 section of [`configs/default.yaml`](configs/default.yaml).
 
+The processed training data (`training_data_chunli.zip`, 61 MB: Chun-Li's skeletons and
+labels from all 31 Training Mode recordings) is on the repository's **Releases** page.
+Unzip it in the repository root, then run `05_train_stgcn` to retrain the model.
+
 ## Dependencies
 
 The setup scripts in step 2 below install all of these.
